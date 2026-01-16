@@ -77,7 +77,8 @@ export const Tabs: React.FC<TabsProps> = ({
     if (value !== activeTab) {
       onTabChange(value);
       if (!disableHaptics) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        // Selection haptic для переключения между табами
+        Haptics.selectionAsync();
       }
     }
   };

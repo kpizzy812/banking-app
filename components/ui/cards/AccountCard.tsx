@@ -4,7 +4,7 @@
  * Карточка счёта/карты с:
  * - Градиентным фоном
  * - Балансом
- * - Номером счёта
+ * - Номером карты
  * - Анимацией при нажатии
  */
 
@@ -26,22 +26,21 @@ import * as Haptics from 'expo-haptics';
 import { Icon, IconName } from '@/constants/Icons';
 import { useTheme } from '@/hooks/useTheme';
 import { SPACING } from '@/constants/Theme';
+import { Card, Account } from '@/types';
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export interface AccountCardProps {
-  /** Название счёта */
-  name: string;
-  /** Баланс */
-  balance: number;
-  /** Валюта */
-  currency?: string;
-  /** Номер счёта (последние 4 цифры) */
-  accountNumber?: string;
-  /** Иконка */
-  icon?: IconName;
-  /** Цвета градиента */
-  gradientColors?: [string, string];
+  /** Карта */
+  card?: Card;
+  /** Счёт */
+  account?: Account;
+  /** Ширина карточки */
+  width?: number;
+  /** Показать детали карты */
+  showDetails?: boolean;
+  /** Показать баланс (или скрыть звездочками) */
+  balanceVisible?: boolean;
   /** Callback при нажатии */
   onPress?: () => void;
   /** Кастомные стили */
@@ -51,12 +50,11 @@ export interface AccountCardProps {
 }
 
 export const AccountCard: React.FC<AccountCardProps> = ({
-  name,
-  balance,
-  currency = '₽',
-  accountNumber,
-  icon = 'card',
-  gradientColors,
+  card,
+  account,
+  width = 320,
+  showDetails = false,
+  balanceVisible = true,
   onPress,
   style,
   disableHaptics = false,
@@ -64,13 +62,42 @@ export const AccountCard: React.FC<AccountCardProps> = ({
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
-  // Цвета градиента по умолчанию
-  const defaultGradient: [string, string] = [
-    theme.colors.primary,
-    theme.colors.primaryHover,
-  ];
+  // Если нет card или account, показываем пустое состояние
+  if (!card && !account) return null;
 
-  const gradient = gradientColors || defaultGradient;
+  const balance = account?.balance || 0;
+  const cardNumber = card?.lastFourDigits || account?.accountNumber?.slice(-4) || '****';
+  const cardType = card?.brand || 'card';
+  const cardColor = card?.color || theme.colors.primary;
+  const accountName = account?.name || 'Счёт';
+
+  // Определяем иконку по типу карты
+  const getCardIcon = (): IconName => {
+    if (card?.brand === 'visa') return 'card';
+    if (card?.brand === 'mastercard') return 'card';
+    if (card?.brand === 'mir') return 'card';
+    return 'wallet';
+  };
+
+  // Цвета градиента на основе цвета карты
+  const getGradientColors = (): [string, string] => {
+    if (card?.color) {
+      return [card.color, adjustColorBrightness(card.color, -20)];
+    }
+    return [theme.colors.primary, theme.colors.primaryHover];
+  };
+
+  // Утилита для затемнения цвета
+  const adjustColorBrightness = (color: string, amount: number): string => {
+    const hex = color.replace('#', '');
+    const num = parseInt(hex, 16);
+    const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+    const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00ff) + amount));
+    const b = Math.max(0, Math.min(255, (num & 0x0000ff) + amount));
+    return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+  };
+
+  const gradient = getGradientColors();
 
   const handlePressIn = () => {
     scale.value = withSpring(0.97, {
@@ -95,10 +122,15 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
   // Форматирование баланса
   const formatBalance = (amount: number) => {
-    return amount.toLocaleString('ru-RU', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+    if (!balanceVisible) {
+      return '***** ₽';
+    }
+    return new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'RUB',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount);
   };
 
   return (
@@ -108,7 +140,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
       onPressOut={handlePressOut}
       activeOpacity={1}
       disabled={!onPress}
-      style={[styles.container, animatedStyle, style]}
+      style={[styles.container, { width }, animatedStyle, style]}
     >
       <LinearGradient
         colors={gradient}
@@ -119,10 +151,10 @@ export const AccountCard: React.FC<AccountCardProps> = ({
         {/* Header - Icon and Name */}
         <View style={styles.header}>
           <View style={styles.iconContainer}>
-            <Icon name={icon} size={24} color="rgba(255, 255, 255, 0.9)" />
+            <Icon name={getCardIcon()} size={24} color="rgba(255, 255, 255, 0.9)" />
           </View>
           <Text style={[theme.typography.bodySmall, styles.name]}>
-            {name}
+            {accountName}
           </Text>
         </View>
 
@@ -131,19 +163,28 @@ export const AccountCard: React.FC<AccountCardProps> = ({
           <Text style={[theme.typography.h1, styles.balance]}>
             {formatBalance(balance)}
           </Text>
-          <Text style={[theme.typography.h3, styles.currency]}>
-            {currency}
-          </Text>
         </View>
 
-        {/* Account Number */}
-        {accountNumber && (
-          <View style={styles.footer}>
-            <Text style={[theme.typography.caption, styles.accountNumber]}>
-              •••• {accountNumber}
+        {/* Card Details */}
+        <View style={styles.footer}>
+          <View style={styles.cardDetails}>
+            {card?.isVirtual && (
+              <View style={styles.virtualBadge}>
+                <Text style={[theme.typography.caption, styles.virtualText]}>
+                  Виртуальная
+                </Text>
+              </View>
+            )}
+            <Text style={[theme.typography.bodySmall, styles.accountNumber]}>
+              •••• {cardNumber}
             </Text>
           </View>
-        )}
+          {card && (
+            <Text style={[theme.typography.caption, styles.expiryDate]}>
+              {String(card.expiryMonth).padStart(2, '0')}/{String(card.expiryYear).slice(-2)}
+            </Text>
+          )}
+        </View>
 
         {/* Card Design Elements */}
         <View style={styles.designElement1} />
@@ -155,7 +196,6 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    width: 320,
     height: 180,
     borderRadius: 20,
     overflow: 'hidden',
@@ -189,21 +229,35 @@ const styles = StyleSheet.create({
   },
   balance: {
     color: '#FFFFFF',
-    fontSize: 36,
+    fontSize: 32,
     fontWeight: '700',
-  },
-  currency: {
-    color: 'rgba(255, 255, 255, 0.9)',
-    marginLeft: SPACING[2],
   },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  cardDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING[2],
+  },
+  virtualBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: SPACING[2],
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  virtualText: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 10,
+  },
   accountNumber: {
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: 'rgba(255, 255, 255, 0.9)',
     letterSpacing: 2,
+  },
+  expiryDate: {
+    color: 'rgba(255, 255, 255, 0.7)',
   },
   // Декоративные элементы
   designElement1: {

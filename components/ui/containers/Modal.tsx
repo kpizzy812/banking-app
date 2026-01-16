@@ -25,6 +25,7 @@ import Animated, {
   withSpring,
   Easing,
 } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { Icon, IconName } from '@/constants/Icons';
 import { Button } from '@/components/ui/buttons/Button';
 import { useTheme } from '@/hooks/useTheme';
@@ -59,6 +60,8 @@ export interface ModalProps {
   style?: ViewStyle;
   /** Можно ли закрыть нажатием на backdrop */
   dismissable?: boolean;
+  /** Отключить haptic feedback */
+  disableHaptics?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -73,6 +76,7 @@ export const Modal: React.FC<ModalProps> = ({
   showCloseButton = true,
   style,
   dismissable = true,
+  disableHaptics = false,
 }) => {
   const { theme } = useTheme();
 
@@ -84,6 +88,9 @@ export const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     if (visible) {
       // Открытие
+      if (!disableHaptics) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
       scale.value = withSpring(1, {
         damping: 20,
         stiffness: 300,
@@ -107,7 +114,7 @@ export const Modal: React.FC<ModalProps> = ({
         duration: 150,
       });
     }
-  }, [visible]);
+  }, [visible, disableHaptics]);
 
   const modalStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -120,6 +127,9 @@ export const Modal: React.FC<ModalProps> = ({
 
   const handleBackdropPress = () => {
     if (dismissable) {
+      if (!disableHaptics) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
       onClose();
     }
   };
@@ -161,7 +171,12 @@ export const Modal: React.FC<ModalProps> = ({
           {/* Close Button */}
           {showCloseButton && (
             <TouchableOpacity
-              onPress={onClose}
+              onPress={() => {
+                if (!disableHaptics) {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }
+                onClose();
+              }}
               style={styles.closeButton}
               activeOpacity={0.7}
             >

@@ -74,7 +74,8 @@ export const Checkbox: React.FC<CheckboxProps> = ({
     if (!disabled) {
       onChange?.(!checked);
       if (!disableHaptics) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        // Selection haptic для переключения checkbox
+        Haptics.selectionAsync();
       }
     }
   };

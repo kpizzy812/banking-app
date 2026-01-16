@@ -69,7 +69,12 @@ const NumpadButton: React.FC<NumpadButtonProps> = ({
       stiffness: 300,
     });
     if (!disableHaptics) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      // Medium haptic для кнопки удаления, Light для остальных
+      const hapticStyle =
+        icon === 'backspace'
+          ? Haptics.ImpactFeedbackStyle.Medium
+          : Haptics.ImpactFeedbackStyle.Light;
+      Haptics.impactAsync(hapticStyle);
     }
   };
 

@@ -93,6 +93,7 @@ export interface Transaction {
   metadata?: {
     icon?: string;
     color?: string;
+    logo?: any; // Logo image for merchants (require('@/assets/...'))
     tags?: string[];
   };
 }

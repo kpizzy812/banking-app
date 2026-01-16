@@ -24,18 +24,13 @@ import * as Haptics from 'expo-haptics';
 import { Icon, IconName } from '@/constants/Icons';
 import { useTheme } from '@/hooks/useTheme';
 import { SPACING } from '@/constants/Theme';
+import { QuickAction } from '@/types';
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export interface QuickActionCardProps {
-  /** Текст действия */
-  label: string;
-  /** Иконка */
-  icon: IconName;
-  /** Цвет иконки */
-  iconColor?: string;
-  /** Цвет фона иконки */
-  iconBackgroundColor?: string;
+  /** Действие */
+  action: QuickAction;
   /** Callback при нажатии */
   onPress: () => void;
   /** Кастомные стили */
@@ -45,10 +40,7 @@ export interface QuickActionCardProps {
 }
 
 export const QuickActionCard: React.FC<QuickActionCardProps> = ({
-  label,
-  icon,
-  iconColor,
-  iconBackgroundColor,
+  action,
   onPress,
   style,
   disableHaptics = false,
@@ -77,6 +69,9 @@ export const QuickActionCard: React.FC<QuickActionCardProps> = ({
     transform: [{ scale: scale.value }],
   }));
 
+  const iconBackgroundColor = action.color ? action.color + '20' : theme.colors.primarySubtle;
+  const iconColor = action.color || theme.colors.primary;
+
   return (
     <AnimatedTouchable
       onPress={onPress}
@@ -98,14 +93,14 @@ export const QuickActionCard: React.FC<QuickActionCardProps> = ({
         style={[
           styles.iconContainer,
           {
-            backgroundColor: iconBackgroundColor || theme.colors.primarySubtle,
+            backgroundColor: iconBackgroundColor,
           },
         ]}
       >
         <Icon
-          name={icon}
-          size={28}
-          color={iconColor || theme.colors.primary}
+          name={action.icon as IconName}
+          size={22}
+          color={iconColor}
         />
       </View>
 
@@ -118,7 +113,7 @@ export const QuickActionCard: React.FC<QuickActionCardProps> = ({
         ]}
         numberOfLines={2}
       >
-        {label}
+        {action.title}
       </Text>
     </AnimatedTouchable>
   );
@@ -126,23 +121,25 @@ export const QuickActionCard: React.FC<QuickActionCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    minWidth: 150,
-    padding: SPACING[4],
+    width: '22%',
+    aspectRatio: 1,
+    padding: SPACING[2],
+    paddingTop: SPACING[3],
     borderRadius: 16,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING[3],
+    justifyContent: 'flex-start',
   },
   iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: SPACING[1],
   },
   label: {
     textAlign: 'center',
     fontWeight: '500',
+    fontSize: 11,
   },
 });

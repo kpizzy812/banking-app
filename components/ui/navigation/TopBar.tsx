@@ -19,6 +19,7 @@ import {
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { Icon, IconName } from '@/constants/Icons';
 import { useTheme } from '@/hooks/useTheme';
 import { SPACING } from '@/constants/Theme';
@@ -42,6 +43,8 @@ export interface TopBarProps {
   style?: ViewStyle;
   /** Elevated стиль (с тенью) */
   elevated?: boolean;
+  /** Отключить haptic feedback */
+  disableHaptics?: boolean;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -51,11 +54,15 @@ export const TopBar: React.FC<TopBarProps> = ({
   actions = [],
   style,
   elevated = false,
+  disableHaptics = false,
 }) => {
   const { theme, isDark } = useTheme();
   const router = useRouter();
 
   const handleBackPress = () => {
+    if (!disableHaptics) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
     if (onBackPress) {
       onBackPress();
     } else {
@@ -123,7 +130,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           {actions.map((action, index) => (
             <TouchableOpacity
               key={index}
-              onPress={action.onPress}
+              onPress={() => {
+                if (!disableHaptics) {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }
+                action.onPress();
+              }}
               style={styles.actionButton}
               activeOpacity={0.7}
               testID={action.testID}

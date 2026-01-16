@@ -26,7 +26,9 @@ export const SPACING = {
   6: 24,   // lg
   8: 32,   // xl
   12: 48,  // 2xl
+  15: 60,  // safe-area-top (для Dynamic Island и status bar)
   16: 64,  // 3xl
+  18: 72,  // safe-area-top-lg (для экранов с дополнительным отступом)
   20: 80,  // 4xl
   24: 96,  // 5xl
 } as const;

@@ -1,31 +1,19 @@
 /**
  * DonutChart Component
  *
- * Круговая диаграмма с:
- * - Анимацией заполнения сегментов
- * - Легендой
- * - Процентами
+ * Круговая диаграмма с правильной отрисовкой
  */
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ViewStyle,
 } from 'react-native';
-import Svg, { Circle, G } from 'react-native-svg';
-import Animated, {
-  useAnimatedProps,
-  useSharedValue,
-  withDelay,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
+import Svg, { Path, G, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '@/hooks/useTheme';
 import { SPACING } from '@/constants/Theme';
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export interface DonutChartDataPoint {
   label: string;
@@ -52,6 +40,24 @@ export interface DonutChartProps {
   style?: ViewStyle;
 }
 
+// Конвертация полярных координат в декартовы
+function polarToCartesian(centerX: number, centerY: number, radius: number, angleInDegrees: number) {
+  const angleInRadians = ((angleInDegrees - 90) * Math.PI) / 180.0;
+  return {
+    x: centerX + radius * Math.cos(angleInRadians),
+    y: centerY + radius * Math.sin(angleInRadians),
+  };
+}
+
+// Функция для создания Path сегмента
+function createArcPath(centerX: number, centerY: number, radius: number, startAngle: number, endAngle: number) {
+  const start = polarToCartesian(centerX, centerY, radius, endAngle);
+  const end = polarToCartesian(centerX, centerY, radius, startAngle);
+  const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+
+  return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`;
+}
+
 export const DonutChart: React.FC<DonutChartProps> = ({
   data,
   size = 200,
@@ -59,14 +65,12 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   showLegend = true,
   showCenterValue = true,
   centerValue,
-  animated = true,
   style,
 }) => {
   const { theme } = useTheme();
 
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
   const center = size / 2;
+  const radius = (size - strokeWidth) / 2;
 
   // Цвета по умолчанию
   const defaultColors = [
@@ -85,38 +89,15 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   const segments = data.map((item, index) => {
     const percentage = (item.value / total) * 100;
     const angle = (item.value / total) * 360;
-    const strokeDasharray = `${(item.value / total) * circumference} ${circumference}`;
     const color = item.color || defaultColors[index % defaultColors.length];
 
     return {
       ...item,
       percentage,
       angle,
-      strokeDasharray,
       color,
     };
   });
-
-  // Shared values для анимации каждого сегмента
-  const animationValues = segments.map(() => useSharedValue(0));
-
-  useEffect(() => {
-    if (animated) {
-      animationValues.forEach((value, index) => {
-        value.value = withDelay(
-          index * 100,
-          withTiming(1, {
-            duration: 800,
-            easing: Easing.bezier(0.25, 0.1, 0.25, 1),
-          })
-        );
-      });
-    } else {
-      animationValues.forEach((value) => {
-        value.value = 1;
-      });
-    }
-  }, [data]);
 
   // Форматирование суммы
   const formatTotal = () => {
@@ -132,34 +113,63 @@ export const DonutChart: React.FC<DonutChartProps> = ({
       {/* Donut Chart */}
       <View style={styles.chartContainer}>
         <Svg width={size} height={size}>
-          <G rotation="-90" origin={`${center}, ${center}`}>
-            {segments.map((segment, index) => {
-              // Вычисляем rotation для каждого сегмента
-              const previousAngles = segments
-                .slice(0, index)
-                .reduce((sum, s) => sum + s.angle, 0);
+          <Defs>
+            {/* Градиенты для объёмности каждого сегмента */}
+            {segments.map((segment, index) => (
+              <RadialGradient
+                key={`gradient-${index}`}
+                id={`gradient-${index}`}
+                cx="30%"
+                cy="30%"
+                r="70%"
+              >
+                <Stop offset="0%" stopColor={segment.color} stopOpacity="1" />
+                <Stop offset="100%" stopColor={segment.color} stopOpacity="0.75" />
+              </RadialGradient>
+            ))}
+          </Defs>
 
-              const animatedProps = useAnimatedProps(() => {
-                const progress = animationValues[index].value;
-                const currentCircumference = (segment.value / total) * circumference * progress;
-                return {
-                  strokeDasharray: `${currentCircumference} ${circumference}`,
-                };
-              });
+          <G>
+            {/* Shadow layer для глубины */}
+            {segments.map((segment, index) => {
+              let startAngle = 0;
+              for (let i = 0; i < index; i++) {
+                startAngle += segments[i].angle;
+              }
+              const endAngle = startAngle + segment.angle;
+              const path = createArcPath(center, center, radius, startAngle, endAngle);
 
               return (
-                <AnimatedCircle
-                  key={index}
-                  cx={center}
-                  cy={center}
-                  r={radius}
-                  stroke={segment.color}
+                <Path
+                  key={`shadow-${index}`}
+                  d={path}
+                  stroke="#000000"
                   strokeWidth={strokeWidth}
                   fill="none"
-                  strokeDashoffset={-previousAngles * (circumference / 360)}
                   strokeLinecap="round"
-                  animatedProps={animated ? animatedProps : undefined}
-                  strokeDasharray={!animated ? segment.strokeDasharray : undefined}
+                  opacity={0.12}
+                  transform={`translate(0, 2)`}
+                />
+              );
+            })}
+
+            {/* Основные сегменты с градиентом */}
+            {segments.map((segment, index) => {
+              let startAngle = 0;
+              for (let i = 0; i < index; i++) {
+                startAngle += segments[i].angle;
+              }
+              const endAngle = startAngle + segment.angle;
+              const path = createArcPath(center, center, radius, startAngle, endAngle);
+
+              return (
+                <Path
+                  key={index}
+                  d={path}
+                  stroke={`url(#gradient-${index})`}
+                  strokeWidth={strokeWidth}
+                  fill="none"
+                  strokeLinecap="round"
                 />
               );
             })}
@@ -198,26 +208,43 @@ export const DonutChart: React.FC<DonutChartProps> = ({
               <View
                 style={[
                   styles.legendColor,
-                  { backgroundColor: segment.color },
+                  {
+                    backgroundColor: segment.color,
+                    shadowColor: segment.color,
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.3,
+                    shadowRadius: 3,
+                    elevation: 3,
+                  },
                 ]}
               />
               <View style={styles.legendText}>
                 <Text
                   style={[
                     theme.typography.bodySmall,
-                    { color: theme.colors.text },
+                    {
+                      color: theme.colors.text,
+                      flex: 1,
+                      marginRight: SPACING[2],
+                    },
                   ]}
                   numberOfLines={1}
+                  ellipsizeMode="tail"
                 >
                   {segment.label}
                 </Text>
                 <Text
                   style={[
-                    theme.typography.caption,
-                    { color: theme.colors.textSecondary },
+                    theme.typography.bodySmall,
+                    {
+                      color: theme.colors.textSecondary,
+                      fontWeight: '600',
+                      minWidth: 45,
+                      textAlign: 'right',
+                    },
                   ]}
                 >
-                  {segment.percentage.toFixed(1)}%
+                  {segment.percentage.toFixed(0)}%
                 </Text>
               </View>
             </View>
@@ -231,6 +258,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
+    width: '100%',
   },
   chartContainer: {
     position: 'relative',
@@ -247,23 +275,25 @@ const styles = StyleSheet.create({
   },
   legend: {
     width: '100%',
-    marginTop: SPACING[6],
-    gap: SPACING[3],
+    marginTop: SPACING[4],
+    gap: SPACING[1],
+    paddingHorizontal: SPACING[2],
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: SPACING[1],
   },
   legendColor: {
-    width: 16,
-    height: 16,
-    borderRadius: 4,
-    marginRight: SPACING[3],
+    width: 12,
+    height: 12,
+    borderRadius: 3,
+    marginRight: SPACING[2],
   },
   legendText: {
     flex: 1,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
 });

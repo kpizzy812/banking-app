@@ -74,7 +74,7 @@ export type IconName =
   | 'copy'
   | 'help'
 
-  // Additional (16)
+  // Additional (32)
   | 'business'
   | 'cash'
   | 'mail'
@@ -90,7 +90,23 @@ export type IconName =
   | 'checkmark'
   | 'calendar'
   | 'chevron-up'
-  | 'ellipse';
+  | 'ellipse'
+  | 'phone-portrait'
+  | 'wifi'
+  | 'tv'
+  | 'shield-checkmark'
+  | 'school'
+  | 'time'
+  | 'notifications'
+  | 'globe'
+  | 'finger-print'
+  | 'lock-closed'
+  | 'help-circle'
+  | 'information-circle'
+  | 'document-text'
+  | 'log-out'
+  | 'qr-code'
+  | 'moon';
 
 // Маппинг наших иконок на Ionicons
 const ICON_MAP: Record<IconName, keyof typeof Ionicons.glyphMap> = {
@@ -175,6 +191,22 @@ const ICON_MAP: Record<IconName, keyof typeof Ionicons.glyphMap> = {
   calendar: 'calendar-outline',
   'chevron-up': 'chevron-up-outline',
   ellipse: 'ellipse-outline',
+  'phone-portrait': 'phone-portrait-outline',
+  wifi: 'wifi-outline',
+  tv: 'tv-outline',
+  'shield-checkmark': 'shield-checkmark-outline',
+  school: 'school-outline',
+  time: 'time-outline',
+  notifications: 'notifications-outline',
+  globe: 'globe-outline',
+  'finger-print': 'finger-print-outline',
+  'lock-closed': 'lock-closed-outline',
+  'help-circle': 'help-circle-outline',
+  'information-circle': 'information-circle-outline',
+  'document-text': 'document-text-outline',
+  'log-out': 'log-out-outline',
+  'qr-code': 'qr-code-outline',
+  moon: 'moon-outline',
 };
 
 // Filled версии иконок (для активных состояний)

@@ -256,6 +256,7 @@ export const transactions: Transaction[] = [
     metadata: {
       icon: 'cart',
       color: '#4CAF50',
+      logo: require('@/assets/perek.png'),
     },
   },
   {
@@ -291,6 +292,7 @@ export const transactions: Transaction[] = [
     metadata: {
       icon: 'car',
       color: '#2196F3',
+      logo: require('@/assets/yandex.png'),
     },
   },
   {
@@ -308,6 +310,7 @@ export const transactions: Transaction[] = [
     metadata: {
       icon: 'bag-handle',
       color: '#E91E63',
+      logo: require('@/assets/wb.png'),
     },
   },
   {
@@ -378,6 +381,7 @@ export const transactions: Transaction[] = [
     metadata: {
       icon: 'train',
       color: '#2196F3',
+      logo: require('@/assets/metro.png'),
     },
   },
   {
@@ -603,7 +607,7 @@ export const quickActions: QuickAction[] = [
     id: 'qa_003',
     type: 'topup',
     title: 'Пополнить',
-    icon: 'add-circle',
+    icon: 'add',
     color: '#FF9800',
     route: '/topup',
     isEnabled: true,
@@ -611,8 +615,8 @@ export const quickActions: QuickAction[] = [
   {
     id: 'qa_004',
     type: 'scan',
-    title: 'Сканировать',
-    icon: 'qr-code',
+    title: 'Скан',
+    icon: 'scan',
     color: '#9C27B0',
     route: '/scan',
     isEnabled: true,

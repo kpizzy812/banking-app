@@ -3,9 +3,9 @@
  *
  * Карточка транзакции с:
  * - Иконкой категории
- * - Названием и датой
- * - Суммой с цветом по типу
- * - Статусом
+ * - Описанием и мерчантом
+ * - Суммой (цвет по типу)
+ * - Датой
  * - Анимацией при нажатии
  */
 
@@ -16,6 +16,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ViewStyle,
+  Image,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -26,29 +27,13 @@ import * as Haptics from 'expo-haptics';
 import { Icon, IconName } from '@/constants/Icons';
 import { useTheme } from '@/hooks/useTheme';
 import { SPACING } from '@/constants/Theme';
+import { Transaction } from '@/types';
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
-export type TransactionType = 'income' | 'expense';
-export type TransactionStatus = 'completed' | 'pending' | 'failed';
-
 export interface TransactionCardProps {
-  /** Название транзакции */
-  title: string;
-  /** Категория */
-  category?: string;
-  /** Сумма */
-  amount: number;
-  /** Валюта */
-  currency?: string;
-  /** Тип транзакции */
-  type: TransactionType;
-  /** Дата */
-  date: Date;
-  /** Статус */
-  status?: TransactionStatus;
-  /** Иконка категории */
-  icon?: IconName;
+  /** Транзакция */
+  transaction: Transaction;
   /** Callback при нажатии */
   onPress?: () => void;
   /** Кастомные стили */
@@ -58,14 +43,7 @@ export interface TransactionCardProps {
 }
 
 export const TransactionCard: React.FC<TransactionCardProps> = ({
-  title,
-  category,
-  amount,
-  currency = '₽',
-  type,
-  date,
-  status = 'completed',
-  icon,
+  transaction,
   onPress,
   style,
   disableHaptics = false,
@@ -73,29 +51,17 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
-  // Определяем иконку по умолчанию
-  const defaultIcon: IconName = icon || (type === 'income' ? 'receive' : 'send');
+  if (!transaction) return null;
 
-  // Цвет суммы в зависимости от типа
-  const getAmountColor = () => {
-    if (status === 'pending') return theme.colors.pending;
-    if (status === 'failed') return theme.colors.error;
-    return type === 'income' ? theme.colors.income : theme.colors.expense;
-  };
-
-  // Цвет фона иконки
-  const getIconBackgroundColor = () => {
-    if (status === 'pending') return theme.colors.warningBg;
-    if (status === 'failed') return theme.colors.errorBg;
-    return type === 'income' ? theme.colors.successBg : theme.colors.errorBg;
-  };
-
-  // Цвет иконки
-  const getIconColor = () => {
-    if (status === 'pending') return theme.colors.pending;
-    if (status === 'failed') return theme.colors.error;
-    return type === 'income' ? theme.colors.income : theme.colors.expense;
-  };
+  const {
+    type,
+    amount,
+    description,
+    merchant,
+    date,
+    category,
+    metadata,
+  } = transaction;
 
   const handlePressIn = () => {
     scale.value = withSpring(0.98, {
@@ -119,7 +85,12 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
   }));
 
   // Форматирование даты
-  const formatDate = (date: Date) => {
+  const formatDate = (dateString: string) => {
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '';
+
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
@@ -136,14 +107,34 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
     }
   };
 
+  // Форматирование времени
+  const formatTime = (dateString: string) => {
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '';
+
+    return date.toLocaleTimeString('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
   // Форматирование суммы
   const formatAmount = (amount: number) => {
-    const formatted = amount.toLocaleString('ru-RU', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+    const absAmount = Math.abs(amount);
+    const formatted = absAmount.toLocaleString('ru-RU', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
     });
-    return type === 'income' ? `+${formatted}` : `-${formatted}`;
+    return type === 'income' ? `+${formatted}` : `−${formatted}`;
   };
+
+  // Получаем иконку и цвет
+  const icon = (metadata?.icon as IconName) || 'cash';
+  const iconColor = metadata?.color || theme.colors.textSecondary;
+  const logo = metadata?.logo;
+  const amountColor = type === 'income' ? theme.colors.success : theme.colors.text;
 
   return (
     <AnimatedTouchable
@@ -157,99 +148,52 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
         {
           backgroundColor: theme.colors.surface,
         },
-        theme.shadows.sm,
         animatedStyle,
         style,
       ]}
     >
-      {/* Left - Icon */}
+      {/* Иконка или логотип категории */}
       <View
         style={[
           styles.iconContainer,
-          {
-            backgroundColor: getIconBackgroundColor(),
-          },
+          { backgroundColor: logo ? theme.colors.surface : iconColor + '20' },
+          logo && theme.shadows.sm,
         ]}
       >
-        <Icon name={defaultIcon} size={24} color={getIconColor()} />
+        {logo ? (
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
+        ) : (
+          <Icon name={icon} size={24} color={iconColor} />
+        )}
       </View>
 
-      {/* Center - Info */}
-      <View style={styles.info}>
+      {/* Информация о транзакции */}
+      <View style={styles.infoContainer}>
         <Text
-          style={[
-            theme.typography.bodyMedium,
-            { color: theme.colors.text },
-            styles.title,
-          ]}
+          style={[theme.typography.bodyRegular, { color: theme.colors.text }]}
           numberOfLines={1}
         >
-          {title}
+          {merchant || description || 'Транзакция'}
         </Text>
-        <View style={styles.details}>
-          {category && (
-            <>
-              <Text
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.textSecondary },
-                ]}
-              >
-                {category}
-              </Text>
-              <Text
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                {' • '}
-              </Text>
-            </>
-          )}
-          <Text
-            style={[
-              theme.typography.caption,
-              { color: theme.colors.textSecondary },
-            ]}
-          >
-            {formatDate(date)}
-          </Text>
-          {status === 'pending' && (
-            <>
-              <Text
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.textTertiary },
-                ]}
-              >
-                {' • '}
-              </Text>
-              <Text
-                style={[
-                  theme.typography.caption,
-                  { color: theme.colors.pending },
-                ]}
-              >
-                В обработке
-              </Text>
-            </>
-          )}
-        </View>
+        <Text
+          style={[
+            theme.typography.caption,
+            { color: theme.colors.textSecondary, marginTop: 2 },
+          ]}
+        >
+          {formatDate(date)} • {formatTime(date)}
+        </Text>
       </View>
 
-      {/* Right - Amount */}
+      {/* Сумма */}
       <View style={styles.amountContainer}>
         <Text
           style={[
-            theme.typography.bodyMedium,
-            {
-              color: getAmountColor(),
-              fontWeight: '600',
-            },
+            theme.typography.bodyLarge,
+            { color: amountColor, fontWeight: '600' },
           ]}
         >
-          {formatAmount(amount)} {currency}
+          {formatAmount(amount)} ₽
         </Text>
       </View>
     </AnimatedTouchable>
@@ -261,8 +205,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: SPACING[3],
-    borderRadius: 16,
-    marginVertical: SPACING[1],
+    borderRadius: 12,
   },
   iconContainer: {
     width: 48,
@@ -270,17 +213,16 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: SPACING[3],
+    overflow: 'hidden',
   },
-  info: {
+  logo: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  infoContainer: {
     flex: 1,
-  },
-  title: {
-    marginBottom: SPACING[1],
-  },
-  details: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    marginLeft: SPACING[3],
   },
   amountContainer: {
     marginLeft: SPACING[2],

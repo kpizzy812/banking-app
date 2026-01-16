@@ -72,7 +72,8 @@ export const Radio: React.FC<RadioProps> = ({
     if (!disabled && value !== optionValue) {
       onChange?.(optionValue);
       if (!disableHaptics) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        // Selection haptic для выбора опции
+        Haptics.selectionAsync();
       }
     }
   };

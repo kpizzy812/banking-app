@@ -91,7 +91,8 @@ export const Switch: React.FC<SwitchProps> = ({
     if (!disabled) {
       onChange?.(!value);
       if (!disableHaptics) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        // Selection haptic для переключения состояния
+        Haptics.selectionAsync();
       }
     }
   };

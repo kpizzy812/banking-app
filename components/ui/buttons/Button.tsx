@@ -35,10 +35,16 @@ export type ButtonSize = 'small' | 'medium' | 'large';
 export interface ButtonProps {
   /** Текст кнопки */
   title?: string;
+  /** Текст кнопки как children (альтернатива title) */
+  children?: React.ReactNode;
   /** Вариант стиля кнопки */
   variant?: ButtonVariant;
   /** Размер кнопки */
   size?: ButtonSize;
+  /** Иконка (используется с iconPosition) */
+  icon?: IconName;
+  /** Позиция иконки */
+  iconPosition?: 'left' | 'right';
   /** Иконка слева от текста */
   iconLeft?: IconName;
   /** Иконка справа от текста */
@@ -63,8 +69,11 @@ const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export const Button: React.FC<ButtonProps> = ({
   title,
+  children,
   variant = 'primary',
   size = 'medium',
+  icon,
+  iconPosition = 'right',
   iconLeft,
   iconRight,
   iconOnly,
@@ -77,6 +86,13 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
+
+  // Resolve icon props - icon+iconPosition takes precedence
+  const resolvedIconLeft = iconLeft || (icon && iconPosition === 'left' ? icon : undefined);
+  const resolvedIconRight = iconRight || (icon && iconPosition === 'right' ? icon : undefined);
+
+  // Resolve button text - children takes precedence over title
+  const buttonText = typeof children === 'string' ? children : title;
 
   // Определение размеров
   const sizeStyles = {
@@ -168,7 +184,12 @@ export const Button: React.FC<ButtonProps> = ({
         stiffness: 150,
       });
       if (!disableHaptics) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        // Разные уровни haptic в зависимости от variant
+        const hapticStyle =
+          variant === 'primary' || variant === 'destructive'
+            ? Haptics.ImpactFeedbackStyle.Medium
+            : Haptics.ImpactFeedbackStyle.Light;
+        Haptics.impactAsync(hapticStyle);
       }
     }
   };
@@ -211,27 +232,27 @@ export const Button: React.FC<ButtonProps> = ({
 
     return (
       <>
-        {iconLeft && (
+        {resolvedIconLeft && (
           <Icon
-            name={iconLeft}
+            name={resolvedIconLeft}
             size={currentIconSize}
             color={currentVariant.textColor}
             style={{ marginRight: SPACING[2] }}
           />
         )}
-        {title && (
+        {buttonText && (
           <Text
             style={[
               currentTextStyle,
               { color: currentVariant.textColor },
             ]}
           >
-            {title}
+            {buttonText}
           </Text>
         )}
-        {iconRight && (
+        {resolvedIconRight && (
           <Icon
-            name={iconRight}
+            name={resolvedIconRight}
             size={currentIconSize}
             color={currentVariant.textColor}
             style={{ marginLeft: SPACING[2] }}

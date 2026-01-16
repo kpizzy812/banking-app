@@ -27,6 +27,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import * as Haptics from 'expo-haptics';
 import { Icon } from '@/constants/Icons';
 import { useTheme } from '@/hooks/useTheme';
 import { SPACING } from '@/constants/Theme';
@@ -52,6 +53,8 @@ export interface BottomSheetProps {
   showCloseButton?: boolean;
   /** Включить свайп для закрытия */
   enableSwipeToClose?: boolean;
+  /** Отключить haptic feedback */
+  disableHaptics?: boolean;
 }
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({
@@ -64,6 +67,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   style,
   showCloseButton = true,
   enableSwipeToClose = true,
+  disableHaptics = false,
 }) => {
   const { theme } = useTheme();
 
@@ -77,7 +81,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       case 'full':
         return SCREEN_HEIGHT * 0.9;
       case 'partial':
-        return SCREEN_HEIGHT * 0.5;
+        return SCREEN_HEIGHT * 0.57;
       case 'auto':
       default:
         return undefined; // Auto height based on content
@@ -90,6 +94,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   useEffect(() => {
     if (visible) {
       // Открытие
+      if (!disableHaptics) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
       translateY.value = withTiming(0, {
         duration: 350,
         easing: Easing.bezier(0.25, 0.1, 0.25, 1),
@@ -107,9 +114,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         duration: 250,
       });
     }
-  }, [visible]);
+  }, [visible, disableHaptics]);
 
-  // Свайп жест для закрытия
+  // Свайп жест для закрытия (только на handle)
   const panGesture = Gesture.Pan()
     .enabled(enableSwipeToClose)
     .onUpdate((event) => {
@@ -120,6 +127,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     .onEnd((event) => {
       // Если свайп вниз больше 150px или скорость > 500, закрываем
       if (event.translationY > 150 || event.velocityY > 500) {
+        if (!disableHaptics) {
+          runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+        }
         translateY.value = withTiming(SCREEN_HEIGHT, {
           duration: 250,
         });
@@ -165,20 +175,20 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       </Pressable>
 
       {/* Sheet Content */}
-      <GestureDetector gesture={panGesture}>
-        <Animated.View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.colors.surface,
-              height: sheetHeight,
-            },
-            sheetStyle,
-            style,
-          ]}
-        >
-          {/* Handle (drag indicator) */}
-          {enableSwipeToClose && (
+      <Animated.View
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: theme.colors.surface,
+            height: sheetHeight,
+          },
+          sheetStyle,
+          style,
+        ]}
+      >
+        {/* Handle (drag indicator) - только handle имеет gesture */}
+        {enableSwipeToClose && (
+          <GestureDetector gesture={panGesture}>
             <View style={styles.handleContainer}>
               <View
                 style={[
@@ -187,37 +197,42 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
                 ]}
               />
             </View>
-          )}
+          </GestureDetector>
+        )}
 
-          {/* Header */}
-          {(title || showCloseButton) && (
-            <View style={styles.header}>
-              <Text
-                style={[
-                  theme.typography.h3,
-                  { color: theme.colors.text },
-                  styles.title,
-                ]}
-                numberOfLines={1}
+        {/* Header */}
+        {(title || showCloseButton) && (
+          <View style={styles.header}>
+            <Text
+              style={[
+                theme.typography.h3,
+                { color: theme.colors.text },
+                styles.title,
+              ]}
+              numberOfLines={1}
+            >
+              {title || ''}
+            </Text>
+            {showCloseButton && (
+              <TouchableOpacity
+                onPress={() => {
+                  if (!disableHaptics) {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }
+                  onClose();
+                }}
+                style={styles.closeButton}
+                activeOpacity={0.7}
               >
-                {title || ''}
-              </Text>
-              {showCloseButton && (
-                <TouchableOpacity
-                  onPress={onClose}
-                  style={styles.closeButton}
-                  activeOpacity={0.7}
-                >
-                  <Icon name="close" size={24} color={theme.colors.text} />
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+                <Icon name="close" size={24} color={theme.colors.text} />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
 
-          {/* Content */}
-          <View style={styles.content}>{children}</View>
-        </Animated.View>
-      </GestureDetector>
+        {/* Content */}
+        <View style={styles.content}>{children}</View>
+      </Animated.View>
     </Modal>
   );
 };

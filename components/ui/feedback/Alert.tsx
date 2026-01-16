@@ -15,6 +15,7 @@ import {
   StyleSheet,
   ViewStyle,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Icon, IconName } from '@/constants/Icons';
 import { useTheme } from '@/hooks/useTheme';
 import { SPACING } from '@/constants/Theme';
@@ -34,6 +35,8 @@ export interface AlertProps {
   onDismiss?: () => void;
   /** Кастомные стили */
   style?: ViewStyle;
+  /** Отключить haptic feedback */
+  disableHaptics?: boolean;
 }
 
 export const Alert: React.FC<AlertProps> = ({
@@ -43,6 +46,7 @@ export const Alert: React.FC<AlertProps> = ({
   dismissible = false,
   onDismiss,
   style,
+  disableHaptics = false,
 }) => {
   const { theme } = useTheme();
 
@@ -128,7 +132,12 @@ export const Alert: React.FC<AlertProps> = ({
       {/* Dismiss Button */}
       {dismissible && (
         <TouchableOpacity
-          onPress={onDismiss}
+          onPress={() => {
+            if (!disableHaptics) {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            }
+            onDismiss?.();
+          }}
           style={styles.dismissButton}
           activeOpacity={0.7}
         >
